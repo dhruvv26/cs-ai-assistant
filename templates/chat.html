@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+
+{% block title %}Chat{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-xl shadow-lg w-full h-[calc(100vh-5rem)] flex overflow-hidden">
+
+    <!-- Sidebar -->
+    <div id="sidebar" class="w-80 border-r border-gray-200 p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">Conversations</h3>
+            <button id="new-chat-btn" class="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600">
+                New
+            </button>
+        </div>
+
+        <div id="conversations-list" class="flex-grow overflow-y-auto space-y-2"></div>
+
+        <div class="pt-3 text-xs text-gray-500">
+            Your chats are private. Retraining uses only your data.
+        </div>
+    </div>
+
+    <!-- Chat Area -->
+    <div class="flex-1 flex flex-col">
+        <div id="chat-header" class="p-4 border-b border-gray-200 flex items-center justify-between">
+            <div id="chat-title" class="text-lg font-semibold">
+                Select or create a conversation
+            </div>
+            <div id="drift-indicator" class="text-sm text-gray-500"></div>
+        </div>
+
+        <div id="message-area" class="flex-grow overflow-y-auto p-6 space-y-4 bg-gray-50">
+            <div class="text-center text-gray-500 mt-10">
+                Start a new chat or select one from the left.
+            </div>
+        </div>
+
+        <form id="chat-form" class="p-4 border-t border-gray-200 bg-white flex space-x-2 items-center">
+
+            <textarea id="user-input" placeholder="Type your message..." rows="1"
+                class="flex-grow resize-none p-3 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+
+            <input type="file" id="file-upload" hidden>
+
+            <button type="button" id="upload-btn" class="px-3 py-2 bg-gray-200 rounded hover:bg-gray-300">
+                📎
+            </button>
+
+            <button type="submit"
+                class="p-3 bg-blue-500 text-white rounded-full hover:bg-blue-600 transform hover:scale-110">
+                ➤
+            </button>
+
+        </form>
+    </div>
+</div>
+
+<style>
+    .assistant-bubble {
+        background: #f3f4f6;
+        color: #111827;
+        border-radius: 12px;
+        padding: 12px;
+        max-width: 70%;
+    }
+
+    .user-bubble {
+        background: #2563eb;
+        color: white;
+        border-radius: 12px;
+        padding: 12px;
+        max-width: 70%;
+    }
+
+    .convo-item {
+        cursor: pointer;
+        padding: 8px;
+        border-radius: 8px;
+    }
+
+    .convo-item:hover {
+        background: #f8fafc;
+    }
+
+    .convo-item.active {
+        background: #eef2ff;
+    }
+</style>
+
+<script>
+    let activeConvId = null;
+
+    /* ---------------- FETCH & RENDER ---------------- */
+
+    async function fetchConversations() {
+        const res = await fetch('/api/conversations');
+        if (!res.ok) return [];
+        return await res.json();
+    }
+
+    function renderConversations(list) {
+        const container = document.getElementById('conversations-list');
+        container.innerHTML = '';
+
+        if (!list.length) {
+            container.innerHTML =
+                '<div class="text-sm text-gray-500">No conversations yet.</div>';
+            return;
+        }
+
+        list.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'convo-item flex items-center justify-between';
+            div.dataset.convId = c.id;
+
+            div.innerHTML = `
+            <div class="flex flex-col flex-grow">
+                <div class="font-medium text-sm">${c.title}</div>
+                <div class="text-xs text-gray-500 truncate">
+                    ${c.last_message || 'No messages yet'}
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <div class="text-xs text-gray-400">
+                    ${new Date(c.last_timestamp).toLocaleString()}
+                </div>
+                <button class="delete-btn text-red-500 hover:text-red-700 text-sm"
+                        data-id="${c.id}">
+                    🗑
+                </button>
+            </div>
+        `;
+
+            div.addEventListener('click', () => openConversation(c.id));
+
+            div.querySelector('.delete-btn')
+                .addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const convId = e.currentTarget.dataset.id;
+
+                    if (!confirm("Delete this chat?")) return;
+
+                    const res = await fetch(`/api/conversations/${convId}`, {
+                        method: 'DELETE'
+                    });
+
+                    if (res.ok) {
+                        if (activeConvId == convId) {
+                            activeConvId = null;
+                            document.getElementById('chat-title').textContent =
+                                "Select or create a conversation";
+                            document.getElementById('message-area').innerHTML =
+                                '<div class="text-center text-gray-500 mt-10">Chat deleted.</div>';
+                        }
+                        await loadAndRenderConversations(false);
+                    }
+                });
+
+            container.appendChild(div);
+        });
+    }
+
+    async function loadAndRenderConversations(autoOpenFirst = true) {
+        const convs = await fetchConversations();
+        renderConversations(convs);
+
+        if (autoOpenFirst && convs.length > 0) {
+            openConversation(convs[0].id);
+        }
+    }
+
+    document.getElementById("upload-btn").onclick = () => {
+        document.getElementById("file-upload").click();
+    };
+
+    document.getElementById("file-upload").addEventListener("change", async function () {
+
+        const file = this.files[0];
+
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const res = await fetch("/api/upload", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await res.json();
+
+        if (data.text) {
+
+            const input = document.getElementById("user-input");
+
+            input.value = data.text;
+
+            alert("File content added to chat input.");
+
+        } else {
+
+            alert("File processing failed");
+
+        }
+
+    });
+    /* ---------------- OPEN CHAT ---------------- */
+
+    async function openConversation(convId) {
+        activeConvId = convId;
+
+        document.querySelectorAll('.convo-item').forEach(el => {
+            el.classList.toggle('active', el.dataset.convId == convId);
+        });
+
+        const res = await fetch(`/api/conversations/${convId}`);
+        if (!res.ok) return;
+
+        const data = await res.json();
+        document.getElementById('chat-title').textContent = data.title;
+        renderMessages(data.messages);
+    }
+
+    function renderMessages(messages) {
+        const area = document.getElementById('message-area');
+        area.innerHTML = '';
+
+        if (!messages.length) {
+            area.innerHTML =
+                '<div class="text-center text-gray-500 mt-10">No messages yet.</div>';
+            return;
+        }
+
+        messages.forEach(m => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex ' +
+                (m.speaker === 'user' ? 'justify-end' : 'justify-start');
+
+            const bubble = document.createElement('div');
+            bubble.className =
+                m.speaker === 'user' ? 'user-bubble' : 'assistant-bubble';
+            bubble.textContent = m.text;
+
+            wrapper.appendChild(bubble);
+            area.appendChild(wrapper);
+        });
+
+        area.scrollTop = area.scrollHeight;
+    }
+
+    /* ---------------- SEND MESSAGE ---------------- */
+
+    document.getElementById('chat-form')
+        .addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const input = document.getElementById('user-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            if (!activeConvId) {
+                await createNewConversation();
+            }
+
+            const area = document.getElementById('message-area');
+
+            const userWrap = document.createElement('div');
+            userWrap.className = 'flex justify-end';
+
+            const userBubble = document.createElement('div');
+            userBubble.className = 'user-bubble';
+            userBubble.textContent = text;
+
+            userWrap.appendChild(userBubble);
+            area.appendChild(userWrap);
+
+            input.value = '';
+            area.scrollTop = area.scrollHeight;
+
+            const loadingWrap = document.createElement('div');
+            loadingWrap.className = 'flex justify-start';
+
+            const loadingBubble = document.createElement('div');
+            loadingBubble.className = 'assistant-bubble';
+            loadingBubble.textContent = 'Thinking...';
+
+            loadingWrap.appendChild(loadingBubble);
+            area.appendChild(loadingWrap);
+
+            const res = await fetch(
+                `/api/conversations/${activeConvId}/message`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: text })
+                }
+            );
+
+            const data = await res.json();
+            area.removeChild(loadingWrap);
+
+            if (!data.error) {
+                const assistantWrap = document.createElement('div');
+                assistantWrap.className = 'flex justify-start';
+
+                const assistantBubble = document.createElement('div');
+                assistantBubble.className = 'assistant-bubble';
+                assistantBubble.textContent = data.answer;
+
+                assistantWrap.appendChild(assistantBubble);
+                area.appendChild(assistantWrap);
+
+                await loadAndRenderConversations(false);
+            }
+
+            area.scrollTop = area.scrollHeight;
+        });
+
+    /* ---------------- CREATE NEW CHAT ---------------- */
+
+    async function createNewConversation() {
+        const title = "Chat " + new Date().toLocaleString();
+
+        const res = await fetch('/api/new_chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title })
+        });
+
+        const data = await res.json();
+
+        activeConvId = data.id;
+
+        document.getElementById('chat-title').textContent = data.title;
+        document.getElementById('message-area').innerHTML =
+            '<div class="text-center text-gray-500 mt-10">Start a new conversation...</div>';
+
+        await loadAndRenderConversations(false);
+    }
+
+    /* ---------------- NEW BUTTON ---------------- */
+
+    document.getElementById('new-chat-btn')
+        .addEventListener('click', async () => {
+            await createNewConversation();
+        });
+
+    /* ---------------- INIT ---------------- */
+
+    window.addEventListener('load', async () => {
+        await loadAndRenderConversations(true);
+    });
+</script>
+
+{% endblock %}

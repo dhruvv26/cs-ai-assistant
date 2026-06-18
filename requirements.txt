@@ -1,0 +1,11 @@
+duckduckgo_search
+sentence-transformers
+beautifulsoup4
+requests
+tqdm
+numpy
+scipy
+flake8
+Flask
+Flask-SQLAlchemy
+Werkzeug

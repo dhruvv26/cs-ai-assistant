@@ -1,0 +1,72 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environments
+venv/
+env/
+.venv/
+
+# Flask
+instance/
+
+# Databases
+*.db
+site.db
+
+# User Data
+user_data/
+
+# Uploads
+uploads/
+
+# Embeddings & Generated Data
+embeddings/
+fine_tuned_embeddings/
+query_embeddings.npy
+query_history.json
+
+# AI Models
+models/
+*.gguf
+*.bin
+*.safetensors
+*.pth
+*.pt
+
+# Environment Variables & Secrets
+.env
+.env.*
+
+# Logs
+*.log
+
+# VS Code
+.vscode/
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Temporary Files
+*.tmp
+*.temp
+
+# Python Cache
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Build Files
+build/
+dist/
+*.egg-info/
+
+fine_tuned_embedder/
+
+*.gguf
+
+*.png

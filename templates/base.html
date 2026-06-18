@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CS Assistant{% endblock %}</title>
+    <!-- Tailwind CSS CDN for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col min-h-screen">
+    <header class="bg-white shadow-md p-4 flex justify-between items-center fixed w-full top-0 z-10">
+        <div class="text-xl font-bold text-gray-800">
+            <a href="{{ url_for('chat') }}">CS Assistant</a>
+        </div>
+        <nav class="flex items-center space-x-4">
+            {% if current_user.is_authenticated %}
+                <span class="text-sm font-medium text-gray-600">Logged in as: {{ current_user.email }}</span>
+                <a href="{{ url_for('profile') }}" class="px-3 py-2 rounded-md text-sm font-medium text-white bg-blue-500 hover:bg-blue-600 transition-colors">Profile</a>
+                <a href="{{ url_for('logout') }}" class="px-3 py-2 rounded-md text-sm font-medium text-red-500 border border-red-500 hover:bg-red-50 transition-colors">Logout</a>
+            {% else %}
+                <a href="{{ url_for('signup') }}" class="px-3 py-2 rounded-md text-sm font-medium text-white bg-green-500 hover:bg-green-600 transition-colors">Sign Up</a>
+                <a href="{{ url_for('login') }}" class="px-3 py-2 rounded-md text-sm font-medium text-white bg-blue-500 hover:bg-blue-600 transition-colors">Log In</a>
+            {% endif %}
+        </nav>
+    </header>
+
+    <main class="flex-grow flex items-center justify-center pt-20 pb-4">
+        <div class="container mx-auto px-4">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <ul class="flashes mb-4">
+                {% for category, message in messages %}
+                    <li class="p-3 rounded-md text-sm font-medium {% if category == 'success' %}bg-green-200 text-green-800{% elif category == 'danger' %}bg-red-200 text-red-800{% else %}bg-blue-200 text-blue-800{% endif %}">{{ message }}</li>
+                {% endfor %}
+                </ul>
+            {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+</body>
+</html>

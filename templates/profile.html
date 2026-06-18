@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Profile{% endblock %}
+
+{% block content %}
+    <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md transform transition-transform duration-300 hover:scale-105">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">User Profile</h2>
+        <div class="space-y-4">
+            <div class="text-gray-700">
+                <span class="font-semibold">Email:</span> {{ user.email }}
+            </div>
+            <!-- More profile details will be added here -->
+            <p class="text-sm text-gray-500">This section will be expanded to show more details about your personalized assistant.</p>
+        </div>
+    </div>
+{% endblock %}
